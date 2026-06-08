@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ระบบสร้างใบขวาง OT</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'TH SarabunPSK', 'Sarabun', sans-serif;
+    background: #f0f4f8;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .card {
+    background: white;
+    border-radius: 16px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.1);
+    padding: 40px;
+    max-width: 600px;
+    width: 100%;
+  }
+  h1 {
+    font-size: 1.8rem;
+    color: #1a3c6e;
+    margin-bottom: 6px;
+    text-align: center;
+  }
+  .subtitle {
+    text-align: center;
+    color: #666;
+    font-size: 1rem;
+    margin-bottom: 32px;
+  }
+  .upload-area {
+    border: 2px dashed #4a90d9;
+    border-radius: 12px;
+    padding: 40px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: background 0.2s;
+    margin-bottom: 24px;
+  }
+  .upload-area:hover { background: #f0f7ff; }
+  .upload-area.dragover { background: #e0f0ff; border-color: #1a3c6e; }
+  .upload-icon { font-size: 3rem; margin-bottom: 12px; }
+  .upload-text { color: #555; font-size: 1.1rem; }
+  .upload-hint { color: #999; font-size: 0.9rem; margin-top: 6px; }
+  #file-input { display: none; }
+  .file-selected {
+    background: #e8f5e9;
+    border-color: #4caf50;
+    color: #2e7d32;
+  }
+  .btn {
+    width: 100%;
+    padding: 14px;
+    background: #1a3c6e;
+    color: white;
+    border: none;
+    border-radius: 10px;
+    font-size: 1.2rem;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.2s;
+  }
+  .btn:hover { background: #0d2a52; }
+  .btn:disabled { background: #ccc; cursor: not-allowed; }
+  .status {
+    margin-top: 20px;
+    padding: 16px;
+    border-radius: 10px;
+    font-size: 1rem;
+    display: none;
+  }
+  .status.loading { background: #fff8e1; color: #f57f17; display: block; }
+  .status.success { background: #e8f5e9; color: #2e7d32; display: block; }
+  .status.error { background: #fce4ec; color: #c62828; display: block; }
+  .result-table {
+    margin-top: 16px;
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 1rem;
+  }
+  .result-table td { padding: 6px 10px; border-bottom: 1px solid #e0e0e0; }
+  .result-table td:first-child { color: #555; }
+  .result-table td:last-child { font-weight: bold; color: #1a3c6e; text-align: right; }
+  .download-btn {
+    display: inline-block;
+    margin-top: 16px;
+    padding: 12px 24px;
+    background: #4caf50;
+    color: white;
+    border-radius: 8px;
+    text-decoration: none;
+    font-size: 1.1rem;
+    font-family: inherit;
+  }
+  .spinner {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    border: 3px solid rgba(245,127,23,0.3);
+    border-top-color: #f57f17;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    vertical-align: middle;
+    margin-right: 8px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .rules {
+    margin-top: 28px;
+    background: #f5f5f5;
+    border-radius: 10px;
+    padding: 16px;
+    font-size: 0.95rem;
+    color: #555;
+  }
+  .rules h3 { color: #1a3c6e; margin-bottom: 8px; }
+  .rules ul { padding-left: 20px; line-height: 1.8; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>📋 ระบบสร้างใบขวาง OT</h1>
+  <p class="subtitle">กรมทรัพย์สินทางปัญญา — แปลงรายงานลงเวลา PDF เป็นใบขวาง Excel อัตโนมัติ</p>
+
+  <div class="upload-area" id="drop-zone" onclick="document.getElementById('file-input').click()">
+    <div class="upload-icon">📄</div>
+    <div class="upload-text">คลิกหรือลาก PDF รายงานการลงเวลามาวางที่นี่</div>
+    <div class="upload-hint">รองรับไฟล์: HR_RP_003_TimeToWork</div>
+    <input type="file" id="file-input" accept=".pdf">
+  </div>
+
+  <button class="btn" id="submit-btn" onclick="uploadFile()" disabled>สร้างใบขวาง Excel</button>
+
+  <div class="status" id="status"></div>
+
+  <div class="rules">
+    <h3>📌 กฎการคำนวณ OT</h3>
+    <ul>
+      <li>วันทำงานปกติ: นับชั่วโมง OT หลัง 16:30 น. สูงสุดถึง 20:30 น. (ปัดเศษลง)</li>
+      <li>วันหยุดราชการที่มาทำงาน: นับ 08:30-12:00 และ 13:00-16:30 น. (หักพักเที่ยง, ปัดเศษลง)</li>
+      <li>อัตราวันปกติ: <strong>50 บาท/ชม.</strong></li>
+      <li>อัตราวันหยุด: <strong>60 บาท/ชม.</strong></li>
+    </ul>
+  </div>
+</div>
+
+<script>
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+const submitBtn = document.getElementById('submit-btn');
+let selectedFile = null;
+
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) selectFile(fileInput.files[0]);
+});
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  if (e.dataTransfer.files[0]) selectFile(e.dataTransfer.files[0]);
+});
+
+function selectFile(file) {
+  if (!file.name.endsWith('.pdf')) { alert('กรุณาเลือกไฟล์ PDF เท่านั้น'); return; }
+  selectedFile = file;
+  dropZone.classList.add('file-selected');
+  dropZone.querySelector('.upload-text').textContent = '✅ ' + file.name;
+  dropZone.querySelector('.upload-hint').textContent = `ขนาด: ${(file.size/1024).toFixed(1)} KB`;
+  submitBtn.disabled = false;
+}
+
+async function uploadFile() {
+  if (!selectedFile) return;
+  const status = document.getElementById('status');
+  status.className = 'status loading';
+  status.innerHTML = '<span class="spinner"></span> กำลังประมวลผล...';
+  submitBtn.disabled = true;
+
+  const formData = new FormData();
+  formData.append('pdf', selectedFile);
+
+  try {
+    const res = await fetch('/convert', { method: 'POST', body: formData });
+    const data = await res.json();
+    if (data.success) {
+      status.className = 'status success';
+      status.innerHTML = `
+        <strong>✅ สร้างใบขวางสำเร็จ!</strong>
+        <table class="result-table">
+          <tr><td>ชื่อ-สกุล</td><td>${data.employee}</td></tr>
+          <tr><td>ประจำเดือน</td><td>${data.month_name} ${data.year}</td></tr>
+          <tr><td>OT วันทำงาน</td><td>${data.weekday_hours} ชม. × 50 = ${data.weekday_amount.toLocaleString()} บาท</td></tr>
+          <tr><td>OT วันหยุด</td><td>${data.holiday_hours} ชม. × 60 = ${data.holiday_amount.toLocaleString()} บาท</td></tr>
+          <tr><td>รวมทั้งสิ้น</td><td>${data.total_amount.toLocaleString()} บาท</td></tr>
+        </table>
+        <a href="/download/${data.filename}" class="download-btn">⬇️ ดาวน์โหลด Excel</a>
+      `;
+    } else {
+      status.className = 'status error';
+      status.innerHTML = '❌ เกิดข้อผิดพลาด: ' + data.error;
+    }
+  } catch (e) {
+    status.className = 'status error';
+    status.innerHTML = '❌ ไม่สามารถเชื่อมต่อได้: ' + e.message;
+  }
+  submitBtn.disabled = false;
+}
+</script>
+</body>
+</html>
